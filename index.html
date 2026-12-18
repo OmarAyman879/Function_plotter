@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Function Plotter</title>
+
+  <!-- math.js: parses and evaluates the typed expressions -->
+  <script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.1/lib/browser/math.js"></script>
+
+  <!-- All the styling lives in style.css -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="sidebar">
+    <h2>Function Plotter</h2>
+
+    <button id="themeBtn">🌙 Night mode</button>
+
+    <div class="row">
+      <input id="expression" type="text" placeholder="e.g. x^2 or sin(x)">
+      <button id="addBtn">Add</button>
+    </div>
+
+    <select id="preset">
+      <option value="">-- Preset equations --</option>
+      <option value="x">y = x</option>
+      <option value="x^2">y = x^2</option>
+      <option value="x^3">y = x^3</option>
+      <option value="sqrt(x)">y = sqrt(x)</option>
+      <option value="abs(x)">y = abs(x)</option>
+      <option value="sin(x)">y = sin(x)</option>
+      <option value="cos(x)">y = cos(x)</option>
+      <option value="tan(x)">y = tan(x)</option>
+      <option value="1/x">y = 1/x</option>
+      <option value="e^x">y = e^x</option>
+      <option value="log(x)">y = ln(x)</option>
+    </select>
+
+    <div id="status"></div>
+
+    <label class="toggle">
+      <input type="checkbox" id="gridToggle" checked> Show grid
+    </label>
+
+    <div class="hint">Scroll to zoom, drag to pan.</div>
+
+    <!-- Function comparator: where do two functions meet? -->
+    <div id="compareBox">
+      <h3>Compare functions</h3>
+      <select id="cmpA"></select>
+      <select id="cmpB"></select>
+      <div class="row">
+        <button id="cmpBtn" disabled>Compare</button>
+        <button id="cmpClear">Clear</button>
+      </div>
+      <div id="cmpHint" class="hint">Add at least two functions to compare them.</div>
+      <div id="cmpResult"></div>
+    </div>
+
+    <!-- Roots of a single function -->
+    <div id="rootsBox">
+      <h3>Roots (f(x) = 0)</h3>
+      <select id="rootsFn"></select>
+      <div class="row">
+        <button id="rootsBtn" disabled>Find roots</button>
+        <button id="rootsClear">Clear</button>
+      </div>
+      <div class="hint">Finds where the curve crosses the x-axis in the visible area.</div>
+      <div id="rootsResult"></div>
+    </div>
+
+    <!-- Derivative: slope / n-th derivative at a point -->
+    <div id="derivBox">
+      <h3>Derivative</h3>
+      <select id="derivFn"></select>
+      <div class="row">
+        <input id="derivX" type="text" placeholder="Point x (optional)">
+        <input id="derivOrder" type="number" min="1" max="10" value="1" title="Derivative order">
+      </div>
+      <div class="row">
+        <button id="derivBtn" disabled>Differentiate</button>
+        <button id="derivClear">Clear</button>
+      </div>
+      <div class="hint">Adds the derivative to the list. Point is optional: enter one (e.g. 2 or pi/2) to also get the slope.</div>
+      <div id="derivResult"></div>
+    </div>
+
+    <!-- Annotations: text + named points -->
+    <div id="annotBox">
+      <h3>Annotations</h3>
+      <div class="row">
+        <button id="textToolBtn" class="tool-btn">Add text</button>
+        <button id="pointToolBtn" class="tool-btn">Add point</button>
+      </div>
+      <div class="row">
+        <button id="textClearBtn">Clear text</button>
+        <button id="pointClearBtn">Clear points</button>
+      </div>
+      <div class="row">
+        <button id="lineToolBtn" class="tool-btn">Add line</button>
+        <button id="lineClearBtn">Clear lines</button>
+      </div>
+      <div class="hint">Pick a tool, then click on the graph. For a line, click two points (they snap to round numbers while the grid is on). Esc cancels. Drag still pans.</div>
+      <div id="lineInfo" class="hint"></div>
+    </div>
+
+    <!-- Export -->
+    <div id="exportBox">
+      <button id="exportBtn">Export as PNG</button>
+    </div>
+
+    <div id="functionList"></div>
+  </div>
+
+  <div id="graphArea">
+    <canvas id="graph"></canvas>
+
+    <!-- Zoom buttons on top of the graph -->
+    <div class="zoom-controls">
+      <button id="zoomInBtn" title="Zoom in">+</button>
+      <button id="zoomOutBtn" title="Zoom out">&minus;</button>
+      <button id="resetViewBtn" title="Reset view">Reset</button>
+    </div>
+  </div>
+
+  <!-- ===== Global state (shared by all the files) ===== -->
+  <script>
+    let myFunctions = [];       // all functions added by the user
+    let showGrid = true;        // grid visibility
+    let darkMode = false;       // night mode on/off
+    let axisColor = 'black';    // axes + tick numbers color
+    let bgColor = 'white';      // canvas background (used for number halo)
+    let gridColor = '#e0e0e0';  // grid line color
+    let canvas;                 // set in start()
+    let ctx;                    // set in start()
+
+    // Visible math window
+    let xMin = -10;
+    let xMax = 10;
+    let yMin = -10;
+    let yMax = 10;
+
+    // Colors given to functions in order
+    let colors = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#008080', '#9a6324'];
+  </script>
+
+  <!-- ===== Coordinate conversion ===== -->
+  <script src="toMathX.js"></script>
+  <script src="X_toScreen.js"></script>
+  <script src="Y-toScreeny.js"></script>
+
+  <!-- ===== Drawing ===== -->
+  <script src="ticks.js"></script>
+  <script src="draw_grid.js"></script>
+  <script src="draw_axes.js"></script>
+  <script src="draw_function.js"></script>
+  <script src="draw.js"></script>
+
+  <!-- ===== Function management ===== -->
+  <script src="show_message.js"></script>
+  <script src="add_function.js"></script>
+  <script src="remove_function.js"></script>
+  <script src="draw_list.js"></script>
+
+  <!-- ===== UI events ===== -->
+  <script src="clicking_add.js"></script>
+  <script src="on_preset_change.js"></script>
+  <script src="on_grid_toggle.js"></script>
+  <script src="on_theme_toggle.js"></script>
+  <script src="resize_canvas.js"></script>
+  <script src="zoom_pan.js"></script>
+  <script src="compare_functions.js"></script>
+  <script src="derivative.js"></script>
+  <script src="roots.js"></script>
+  <script src="annotations.js"></script>
+  <script src="lines.js"></script>
+  <script src="hover.js"></script>
+  <script src="export.js"></script>
+
+  <!-- ===== Start ===== -->
+  <script src="start.js"></script>
+  <script>
+    window.onload = function(){
+      // Connect the theme button first, so it works even if start() fails
+      document.getElementById('themeBtn').onclick = on_theme_toggle;
+      start();
+      resize_canvas();                    // make sure the size is correct
+      window.onresize = resize_canvas;    // and keep it correct on resize
+      setup_zoom_pan();                   // wheel zoom, drag pan, zoom buttons
+      setup_compare();                    // function comparator buttons
+      setup_derivative();                 // derivative tool
+      setup_roots();                      // roots tool
+      setup_tools();                      // text / named-point tools
+      setup_lines();                      // custom straight lines
+      setup_hover();                      // hover coordinates
+      setup_export();                     // export to PNG
+    };
+  </script>
+
+</body>
+</html>
